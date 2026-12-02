@@ -1,0 +1,66 @@
+
+name: Build Commission Work APK
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Get project files
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+
+      - name: Extract project ZIP
+        run: |
+          unzip -q commission_work_stage1.zip -d source
+
+      - name: Create Android project
+        run: |
+          flutter create --platforms=android --org com.commissionwork --project-name commission_work commission_work_app
+          cp -a source/commission_work/. commission_work_app/
+          rm -f commission_work_app/test/widget_test.dart
+
+      - name: Set Android minimum version
+        working-directory: commission_work_app
+        run: |
+          sed -i 's/minSdk = flutter.minSdkVersion/minSdk = 26/' android/app/build.gradle.kts
+          sed -i 's/android:label="commission_work"/android:label="کمېشن کار"/' android/app/src/main/AndroidManifest.xml
+
+      - name: Install dependencies
+        working-directory: commission_work_app
+        run: flutter pub get
+
+      - name: Generate app icon
+        working-directory: commission_work_app
+        run: dart run flutter_launcher_icons
+
+      - name: Run tests
+        working-directory: commission_work_app
+        run: flutter test
+
+      - name: Build release APK
+        working-directory: commission_work_app
+        run: flutter build apk --release
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: commission-work-apk
+          path: commission_work_app/build/app/outputs/flutter-apk/app-release.apk
+          
